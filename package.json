@@ -1,6 +1,6 @@
 {
   "name": "@pi-contrib/pi-tui",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Shared Pi TUI components for pi-contrib delegation extensions: a bottom-docked questionnaire panel with plain-dialog fallbacks",
   "license": "MIT",
   "type": "module",

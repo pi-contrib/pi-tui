@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.1.0 (2026-11-28)
+
+
+### Features
+
+* add the question panel and askQuestions helper ([c1521a0](https://github.com/pi-contrib/pi-tui/commit/c1521a095ee2a0d03864f4badc8087afb5b76746))
+* typed answers, a finish action, cancel confirmation, and question context ([89c5012](https://github.com/pi-contrib/pi-tui/commit/89c5012c3f92e108769d8b8336d9e9896444ec00))
+
+
+### Bug Fixes
+
+* join multi-select answers with "; " and stop Enter re-adding unticked options ([5090df2](https://github.com/pi-contrib/pi-tui/commit/5090df2ffc71ee4de1580c7219b95afbb5f4bf74))
+* make the default skip answer descriptive instead of instructing the agent ([dd14dda](https://github.com/pi-contrib/pi-tui/commit/dd14ddac54537f32666b7dba04ac52a562edbb52))
