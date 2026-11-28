@@ -8,7 +8,7 @@ Not to be confused with Pi's own TUI library, `@earendil-works/pi-tui`, which th
 
 ### Question panel
 
-`askQuestions` asks an agent's structured questions through Pi's UI and resolves with one answer per question. It is agent-agnostic: it never words instructions to an agent. Each extension maps its agent's question format in, and words its own reply from the typed answers that come back.
+`askQuestions` asks an agent's structured questions through Pi's UI and resolves with one answer per question. It is agent-agnostic: it never words instructions to an agent, and its default skip and finish answers only describe what happened. Each extension maps its agent's question format in, and words its own reply from the typed answers that come back.
 
 - **TUI:** a `QuestionPanel` overlay docked at the bottom, one question at a time.
   - `↑↓` or `1`–`9` move the highlight (or click); only `Enter` answers.
@@ -62,7 +62,7 @@ const answers = await askQuestions(
 | `selected` | Labels of the picked or ticked options, in option order. |
 | `text` | The user's own answer exactly as typed, when they wrote one. |
 
-`askQuestions` options: `agentName` (required), `skipAnswer` (default `"No preference, use your recommendation."`), `finishLabel` (offer the finish action, e.g. `"Finish questions"`), `finishAnswer` (default `"Not answered: the user finished the questions early."`), `confirmCancel` (default `false`), `joiner`, and `signal`.
+`askQuestions` options: `agentName` (required), `skipAnswer` (default `"Skipped: the user has no preference."`), `finishLabel` (offer the finish action, e.g. `"Finish questions"`), `finishAnswer` (default `"Not answered: the user finished the questions early."`), `confirmCancel` (default `false`), `joiner`, and `signal`.
 
 ## Installation
 

@@ -69,8 +69,11 @@ export type QuestionUiOptions = {
   confirmCancel?: boolean;
 };
 
-/** Default answer sent back when the user picks "Skip". */
-export const DEFAULT_SKIP_ANSWER = "No preference, use your recommendation.";
+/**
+ * Default answer sent back when the user picks "Skip". Descriptive, not an
+ * instruction: pass `skipAnswer` to word what your agent should do instead.
+ */
+export const DEFAULT_SKIP_ANSWER = "Skipped: the user has no preference.";
 
 /**
  * Default answer for questions the user ended early with the finish action.
