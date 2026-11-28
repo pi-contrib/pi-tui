@@ -13,6 +13,8 @@ export type Question = {
     question: string;
     /** Short label shown next to the title, e.g. "DB". */
     header?: string;
+    /** Background shown under the question, e.g. repository evidence or an example. */
+    context?: string;
     options: QuestionOption[];
     /** Space ticks options; the answer lists every ticked option. */
     multiSelect?: boolean;
@@ -21,23 +23,55 @@ export type Question = {
      * on when the question has no options.
      */
     allowCustom?: boolean;
+    /** Offer "Skip". Defaults to true. */
+    allowSkip?: boolean;
     /** Warning shown under the question, e.g. that input will be visible. */
     warning?: string;
 };
+/**
+ * How a question was answered, so each extension can word its reply to the
+ * agent: a picked option, the user's own text, a skip, or not reached because
+ * the user picked the finish action.
+ */
+export type AnswerKind = "option" | "custom" | "skip" | "finish";
 export type QuestionAnswer = {
     id: string;
+    /**
+     * Ready-to-send text: the picked label(s) and typed text joined with
+     * `joiner`, `skipAnswer` for a skip, or `finishAnswer` for a finish.
+     */
     answer: string;
+    kind: AnswerKind;
+    /** Labels of the picked or ticked options, in option order. */
+    selected: string[];
+    /** The user's own answer exactly as typed, when they wrote one. */
+    text?: string;
 };
 export type QuestionUiOptions = {
     /** Agent display name: "<agentName> asks", "Skip (let <agentName> decide)". */
     agentName: string;
-    /** Answer sent when the user picks Skip. */
+    /** Answer sent when the user picks Skip. Default {@link DEFAULT_SKIP_ANSWER}. */
     skipAnswer?: string;
     /** Separator between multi-select picks (and a typed answer). Default {@link DEFAULT_JOINER}. */
     joiner?: string;
+    /**
+     * Offer a finish action with this label, e.g. "Finish questions". Picking it
+     * resolves at once: the current and remaining questions get kind "finish".
+     */
+    finishLabel?: string;
+    /** Answer for questions ended by the finish action. Default {@link DEFAULT_FINISH_ANSWER}. */
+    finishAnswer?: string;
+    /** Ask before Esc cancels everything. Default false. */
+    confirmCancel?: boolean;
 };
 /** Default answer sent back when the user picks "Skip". */
 export declare const DEFAULT_SKIP_ANSWER = "No preference, use your recommendation.";
+/**
+ * Default answer for questions the user ended early with the finish action.
+ * Deliberately descriptive, not an instruction: each extension words what its
+ * agent should do next (use `kind: "finish"` to detect it).
+ */
+export declare const DEFAULT_FINISH_ANSWER = "Not answered: the user finished the questions early.";
 /**
  * Default separator between multi-select picks. Not ", ": agents' option labels
  * often contain commas ("Full-stack (Next.js, Remix, …)"), which would make the
@@ -53,5 +87,11 @@ export declare function splitRecommended(label: string): {
     recommended: boolean;
 };
 export declare function allowsCustom(question: Question): boolean;
+export declare function allowsSkip(question: Question): boolean;
 export declare function skipLabel(options: QuestionUiOptions): string;
 export declare function joinAnswers(values: string[], options: Pick<QuestionUiOptions, "joiner">): string;
+/** Build the answer for picked options plus (optionally) the user's own text. */
+export declare function choiceAnswer(id: string, selected: string[], text: string | undefined, options: Pick<QuestionUiOptions, "joiner">): QuestionAnswer;
+export declare function skipAnswer(id: string, options: Pick<QuestionUiOptions, "skipAnswer">): QuestionAnswer;
+/** Answers for the current and remaining questions after the finish action. */
+export declare function finishAnswers(questions: Question[], options: Pick<QuestionUiOptions, "finishAnswer">): QuestionAnswer[];

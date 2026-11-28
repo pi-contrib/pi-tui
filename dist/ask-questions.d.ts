@@ -4,7 +4,7 @@ import { type Question, type QuestionAnswer, type QuestionUiOptions } from "./qu
 export type QuestionContext = {
     hasUI: boolean;
     mode: string;
-    ui: Pick<ExtensionUIContext, "select" | "input"> & Partial<Pick<ExtensionUIContext, "custom">>;
+    ui: Pick<ExtensionUIContext, "select" | "input"> & Partial<Pick<ExtensionUIContext, "custom" | "confirm" | "editor">>;
 };
 export type AskQuestionsOptions = QuestionUiOptions & {
     /** Closes the panel or dialogs when aborted, e.g. on turn cancellation. */
@@ -14,7 +14,7 @@ export type AskQuestionsOptions = QuestionUiOptions & {
  * Ask `questions` through Pi's UI and resolve with one answer per question, in
  * order. In the TUI this opens a {@link QuestionPanel} overlay docked at the
  * bottom; UIs without custom components (e.g. RPC) get plain select/input
- * dialogs with the same Other and Skip choices. Resolves undefined when the
- * user cancels, the signal aborts, or there is no UI to ask.
+ * dialogs with the same Other, Skip and finish choices. Resolves undefined
+ * when the user cancels, the signal aborts, or there is no UI to ask.
  */
 export declare function askQuestions(ctx: QuestionContext, questions: Question[], options: AskQuestionsOptions): Promise<QuestionAnswer[] | undefined>;

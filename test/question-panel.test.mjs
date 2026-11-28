@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { CURSOR_MARKER } from "@earendil-works/pi-tui";
 import {
   askQuestions,
+  DEFAULT_FINISH_ANSWER,
   DEFAULT_SKIP_ANSWER,
   QuestionPanel,
   splitRecommended,
@@ -29,6 +30,33 @@ const fakeTui = {
 };
 
 const UI = { agentName: "Claude" };
+
+/** Expected answer objects. */
+const pick = (id, ...selected) => ({
+  id,
+  answer: selected.join("; "),
+  kind: "option",
+  selected,
+});
+const typed = (id, text, ...selected) => ({
+  id,
+  answer: [...selected, text].join("; "),
+  kind: "custom",
+  selected,
+  text,
+});
+const skipped = (id, answer = DEFAULT_SKIP_ANSWER) => ({
+  id,
+  answer,
+  kind: "skip",
+  selected: [],
+});
+const finished = (id) => ({
+  id,
+  answer: DEFAULT_FINISH_ANSWER,
+  kind: "finish",
+  selected: [],
+});
 
 function tuiCtx(onPanel) {
   return {
@@ -116,7 +144,7 @@ test("panel docks at the bottom and walks questions with back navigation", async
   });
   let text = q.text();
   assert.match(text, /Claude asks · DB · Question 1 of 2/);
-  assert.match(text, /→ Postgres · recommended/);
+  assert.match(text, /→ 2\. Postgres · recommended/);
   // The highlighted option's description is shown in full, wrapped below the list.
   assert.match(text, /mature tooling for\s+migrations and backups\./);
   q.press(ENTER); // recommended option is preselected → Postgres
@@ -124,13 +152,13 @@ test("panel docks at the bottom and walks questions with back navigation", async
   q.press(LEFT);
   text = q.text();
   assert.match(text, /Question 1 of 2/);
-  assert.match(text, /→ Postgres/); // earlier selection restored
+  assert.match(text, /→ 2\. Postgres/); // earlier selection restored
   q.press(UP, ENTER); // SQLite
   q.press(" ", DOWN, " ", ENTER); // tick Cache and Queue, then confirm
   assert.deepEqual(await q.reply, [
-    { id: "db", answer: "SQLite" },
+    pick("db", "SQLite"),
     // Default joiner is "; " so labels containing commas stay unambiguous.
-    { id: "extras", answer: "Cache; Queue" },
+    pick("extras", "Cache", "Queue"),
   ]);
 });
 
@@ -138,18 +166,18 @@ test("multi-select Enter confirms ticked options and never re-adds an unticked o
   // Nothing ticked: Enter picks the highlighted option.
   let q = ask([EXTRAS]);
   q.press(DOWN, ENTER);
-  assert.deepEqual(await q.reply, [{ id: "extras", answer: "Queue" }]);
+  assert.deepEqual(await q.reply, [pick("extras", "Queue")]);
 
   // Something ticked: Enter on another option confirms only the ticked ones.
   q = ask([EXTRAS]);
   q.press(" ", DOWN, ENTER);
-  assert.deepEqual(await q.reply, [{ id: "extras", answer: "Cache" }]);
+  assert.deepEqual(await q.reply, [pick("extras", "Cache")]);
 
   // Unticking the highlighted option then confirming does not re-add it.
   q = ask([EXTRAS]);
   q.press(" ", DOWN, " ", " ", ENTER); // tick Cache, tick Queue, untick Queue
   assert.doesNotMatch(q.text(), /Enter add/);
-  assert.deepEqual(await q.reply, [{ id: "extras", answer: "Cache" }]);
+  assert.deepEqual(await q.reply, [pick("extras", "Cache")]);
 });
 
 test("panel keeps ticked options with a typed answer, honours joiner, and supports Skip", async () => {
@@ -162,8 +190,8 @@ test("panel keeps ticked options with a typed answer, honours joiner, and suppor
   q.press(ENTER);
   q.press(DOWN, DOWN, ENTER); // Skip on the database question
   assert.deepEqual(await q.reply, [
-    { id: "extras", answer: "Cache; Search; Metrics" },
-    { id: "db", answer: DEFAULT_SKIP_ANSWER },
+    typed("extras", "Metrics", "Cache", "Search"),
+    skipped("db"),
   ]);
 });
 
@@ -187,15 +215,12 @@ test("allowCustom: false hides Type something; warnings render; no-option questi
   q.press(DOWN, DOWN); // B, then Skip
   q.press(UP, ENTER); // back up to B
   text = q.text();
-  // Questions without options always offer free text.
+  // Questions without options always offer free text and open straight into it.
   assert.match(text, /Type something\./);
-  q.press(ENTER);
+  assert.match(text, /Your answer:/);
   q.typeText("abc");
   q.press(ENTER);
-  assert.deepEqual(await q.reply, [
-    { id: "pick", answer: "B" },
-    { id: "token", answer: "abc" },
-  ]);
+  assert.deepEqual(await q.reply, [pick("pick", "B"), typed("token", "abc")]);
 });
 
 test("Esc in the editor returns to the list, focus reaches the editor, Esc again cancels", async () => {
@@ -270,7 +295,7 @@ test("panel maps mouse clicks past the spacer row and renders at narrow widths",
   for (const type of ["press", "click"]) {
     q.panel().handleMouse({ type, button: "left", x: 2, y: skipRow });
   }
-  assert.deepEqual(await q.reply, [{ id: "db", answer: DEFAULT_SKIP_ANSWER }]);
+  assert.deepEqual(await q.reply, [skipped("db")]);
 });
 
 test("fallback dialogs offer Other and Skip, toggle multi-select, and mark recommendations", async () => {
@@ -309,11 +334,11 @@ test("fallback dialogs offer Other and Skip, toggle multi-select, and mark recom
   assert.ok(seen[1].options.includes("[ ] Cache"));
   assert.ok(seen[2].options.includes("[x] Cache"));
   assert.deepEqual(answers, [
-    { id: "db", answer: "Postgres" },
-    { id: "extras", answer: "Cache; Metrics" },
+    pick("db", "Postgres"),
+    typed("extras", "Metrics", "Cache"),
   ]);
 
-  const skipped = await askQuestions(
+  const skippedReply = await askQuestions(
     {
       hasUI: true,
       mode: "rpc",
@@ -327,5 +352,110 @@ test("fallback dialogs offer Other and Skip, toggle multi-select, and mark recom
     [{ ...DB, allowCustom: false }],
     { agentName: "Codex", skipAnswer: "Nobody answered." },
   );
-  assert.deepEqual(skipped, [{ id: "db", answer: "Nobody answered." }]);
+  assert.deepEqual(skippedReply, [skipped("db", "Nobody answered.")]);
+});
+
+test("finish action ends the current and remaining questions with kind finish", async () => {
+  const third = { id: "third", question: "Third?", options: [{ label: "X" }] };
+  const q = ask([DB, EXTRAS, third], {
+    ...UI,
+    finishLabel: "Finish questions",
+  });
+  // Actions sit below the spacer: Type something, Skip, then finish.
+  assert.match(q.text(), /Skip \(let Claude decide\)\n {2}Finish questions/);
+  q.press(ENTER); // Postgres
+  q.press(DOWN, DOWN, DOWN, DOWN, DOWN, ENTER); // past 3 options + Type + Skip
+  assert.deepEqual(await q.reply, [
+    pick("db", "Postgres"),
+    finished("extras"),
+    finished("third"),
+  ]);
+});
+
+test("confirmCancel asks before Esc throws the answers away", async () => {
+  const q = ask([DB], { ...UI, confirmCancel: true });
+  q.press(ESC);
+  assert.match(q.text(), /Stop answering\? Nothing will be sent to Claude\./);
+  q.press(ESC); // keep answering
+  assert.match(q.text(), /→ 2\. Postgres/);
+  q.press(ESC, ENTER); // stop
+  assert.equal(await q.reply, undefined);
+});
+
+test("context renders, digits only move the highlight, and allowSkip: false hides Skip", async () => {
+  const q = ask([
+    {
+      ...DB,
+      context: "src/db.ts opens a SQLite file today.",
+      allowSkip: false,
+    },
+  ]);
+  let text = q.text();
+  assert.match(
+    text,
+    /Which database\?\n src\/db\.ts opens a SQLite file today\./,
+  );
+  assert.doesNotMatch(text, /Skip/);
+  q.press("1");
+  text = q.text();
+  assert.match(text, /→ 1\. SQLite/);
+  q.press("9"); // out of range: ignored
+  assert.match(q.text(), /→ 1\. SQLite/);
+  q.press(ENTER);
+  assert.deepEqual(await q.reply, [pick("db", "SQLite")]);
+});
+
+test("typed answers are kept verbatim, blank ones refused, and drafts survive Esc", async () => {
+  const q = ask([{ id: "q", question: "Why?", options: [{ label: "A" }] }]);
+  q.press(DOWN, ENTER); // Type something.
+  q.press(ENTER); // blank
+  assert.match(q.text(), /Type an answer, or press Esc to go back\./);
+  q.typeText("  two");
+  q.press(ESC); // back to the list, draft kept
+  assert.match(q.text(), /→ Type something\./);
+  q.press(ENTER);
+  assert.match(q.text(), /two/);
+  q.typeText(" words ");
+  q.press(ENTER);
+  assert.deepEqual(await q.reply, [typed("q", "  two words ")]);
+});
+
+test("fallback dialogs support finish, confirmCancel, context, and the multi-line editor", async () => {
+  const picks = [
+    (o) => o === "Other (type custom answer)...",
+    undefined, // dismiss → confirm says keep going
+    (o) => o === "Finish questions",
+  ];
+  const confirms = [false];
+  const seen = [];
+  const answers = await askQuestions(
+    {
+      hasUI: true,
+      mode: "rpc",
+      ui: {
+        async select(title, options) {
+          seen.push({ title, options });
+          const next = picks.shift();
+          return next ? options.find(next) : undefined;
+        },
+        async input() {
+          throw new Error("editor should be preferred over input");
+        },
+        async editor() {
+          return "line one\nline two";
+        },
+        async confirm() {
+          return confirms.shift() ?? true;
+        },
+      },
+    },
+    [{ ...DB, context: "Evidence: src/db.ts" }, EXTRAS],
+    { ...UI, finishLabel: "Finish questions", confirmCancel: true },
+  );
+  assert.match(seen[0].title, /Which database\?\nEvidence: src\/db\.ts/);
+  assert.ok(seen[0].options.includes("Finish questions"));
+  assert.deepEqual(answers, [
+    typed("db", "line one\nline two"),
+    finished("extras"),
+  ]);
 });
