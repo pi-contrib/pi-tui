@@ -1,0 +1,312 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { CURSOR_MARKER } from "@earendil-works/pi-tui";
+import {
+  askQuestions,
+  DEFAULT_SKIP_ANSWER,
+  QuestionPanel,
+  splitRecommended,
+} from "../dist/index.js";
+
+const UP = "\x1b[A";
+const DOWN = "\x1b[B";
+const LEFT = "\x1b[D";
+const ENTER = "\r";
+const ESC = "\x1b";
+
+const theme = {
+  fg: (_color, text) => text,
+  bg: (_color, text) => text,
+  bold: (text) => text,
+  italic: (text) => text,
+  underline: (text) => text,
+  strikethrough: (text) => text,
+};
+
+const fakeTui = {
+  terminal: { rows: 40, columns: 80 },
+  requestRender() {},
+};
+
+const UI = { agentName: "Claude" };
+
+function tuiCtx(onPanel) {
+  return {
+    hasUI: true,
+    mode: "tui",
+    ui: {
+      custom(factory, options) {
+        return new Promise((resolve) => {
+          const panel = factory(fakeTui, theme, {}, resolve);
+          onPanel(panel, options);
+        });
+      },
+    },
+  };
+}
+
+/** Open the TUI panel for `questions`; returns the panel and the reply promise. */
+function ask(questions, options = UI) {
+  let panel;
+  let overlay;
+  const reply = askQuestions(
+    tuiCtx((p, o) => {
+      panel = p;
+      overlay = o;
+    }),
+    questions,
+    options,
+  );
+  const press = (...keys) => {
+    for (const key of keys) panel.handleInput(key);
+  };
+  return {
+    reply,
+    panel: () => panel,
+    overlay: () => overlay,
+    press,
+    typeText: (text) => press(...text),
+    text: (width = 80) => panel.render(width).join("\n"),
+  };
+}
+
+const DB = {
+  id: "db",
+  question: "Which database?",
+  header: "DB",
+  options: [
+    { label: "SQLite" },
+    {
+      label: "Postgres",
+      recommended: true,
+      description:
+        "Relational database with strong consistency guarantees, JSON columns, and mature tooling for migrations and backups.",
+    },
+  ],
+};
+const EXTRAS = {
+  id: "extras",
+  question: "Which extras?",
+  multiSelect: true,
+  options: [{ label: "Cache" }, { label: "Queue" }, { label: "Search" }],
+};
+
+test("splitRecommended handles prefix and suffix markers in any case", () => {
+  assert.deepEqual(splitRecommended("Postgres (Recommended)"), {
+    label: "Postgres",
+    recommended: true,
+  });
+  assert.deepEqual(splitRecommended("(recommended) Postgres"), {
+    label: "Postgres",
+    recommended: true,
+  });
+  assert.deepEqual(splitRecommended("SQLite"), {
+    label: "SQLite",
+    recommended: false,
+  });
+});
+
+test("panel docks at the bottom and walks questions with back navigation", async () => {
+  const q = ask([DB, EXTRAS]);
+  assert.equal(q.overlay().overlay, true);
+  assert.equal(q.overlay().overlayOptions.anchor, "bottom-center");
+  assert.deepEqual(q.overlay().blocked, {
+    kind: "question",
+    message: "Claude is asking a question",
+  });
+  let text = q.text();
+  assert.match(text, /Claude asks · DB · Question 1 of 2/);
+  assert.match(text, /→ Postgres · recommended/);
+  // The highlighted option's description is shown in full, wrapped below the list.
+  assert.match(text, /mature tooling for\s+migrations and backups\./);
+  q.press(ENTER); // recommended option is preselected → Postgres
+  assert.match(q.text(), /Question 2 of 2/);
+  q.press(LEFT);
+  text = q.text();
+  assert.match(text, /Question 1 of 2/);
+  assert.match(text, /→ Postgres/); // earlier selection restored
+  q.press(UP, ENTER); // SQLite
+  q.press(" ", DOWN, ENTER); // tick Cache, then Enter adds highlighted Queue
+  assert.deepEqual(await q.reply, [
+    { id: "db", answer: "SQLite" },
+    { id: "extras", answer: "Cache, Queue" },
+  ]);
+});
+
+test("panel keeps ticked options with a typed answer, honours joiner, and supports Skip", async () => {
+  const q = ask([EXTRAS, DB], { agentName: "Antigravity", joiner: "; " });
+  assert.match(q.text(), /Skip \(let Antigravity decide\)/);
+  q.press(" ", DOWN, DOWN, " "); // tick Cache and Search
+  q.press(DOWN, ENTER); // Type something.
+  assert.match(q.text(), /Your answer:/);
+  q.typeText("Metrics");
+  q.press(ENTER);
+  q.press(DOWN, DOWN, ENTER); // Skip on the database question
+  assert.deepEqual(await q.reply, [
+    { id: "extras", answer: "Cache; Search; Metrics" },
+    { id: "db", answer: DEFAULT_SKIP_ANSWER },
+  ]);
+});
+
+test("allowCustom: false hides Type something; warnings render; no-option questions type directly", async () => {
+  const q = ask(
+    [
+      {
+        id: "pick",
+        question: "Pick one",
+        allowCustom: false,
+        warning: "Input will be visible on screen.",
+        options: [{ label: "A" }, { label: "B" }],
+      },
+      { id: "token", question: "Token?", allowCustom: false, options: [] },
+    ],
+    { agentName: "Codex", skipAnswer: "Nobody answered." },
+  );
+  let text = q.text();
+  assert.doesNotMatch(text, /Type something/);
+  assert.match(text, /Input will be visible on screen\./);
+  q.press(DOWN, DOWN); // B, then Skip
+  q.press(UP, ENTER); // back up to B
+  text = q.text();
+  // Questions without options always offer free text.
+  assert.match(text, /Type something\./);
+  q.press(ENTER);
+  q.typeText("abc");
+  q.press(ENTER);
+  assert.deepEqual(await q.reply, [
+    { id: "pick", answer: "B" },
+    { id: "token", answer: "abc" },
+  ]);
+});
+
+test("Esc in the editor returns to the list, focus reaches the editor, Esc again cancels", async () => {
+  const q = ask([{ id: "q", question: "Q?", options: [{ label: "A" }] }]);
+  q.panel().focused = true;
+  q.press(DOWN, ENTER);
+  assert.match(q.text(), /Your answer:/);
+  // Focus is forwarded to the inline editor so the hardware cursor is placed.
+  assert.ok(q.text().includes(CURSOR_MARKER));
+  q.press(ESC);
+  assert.doesNotMatch(q.text(), /Your answer:/);
+  q.press(ESC);
+  assert.equal(await q.reply, undefined);
+});
+
+test("panel closes when the signal aborts, before or while it is open", async () => {
+  const open = new AbortController();
+  const reply = askQuestions(
+    tuiCtx(() => {}),
+    [{ id: "q", question: "Q?", options: [{ label: "A" }] }],
+    { ...UI, signal: open.signal },
+  );
+  open.abort();
+  assert.equal(await reply, undefined);
+
+  // Abort after the up-front check but before the factory runs.
+  const late = new AbortController();
+  let factoryCalls = 0;
+  const lateReply = askQuestions(
+    {
+      hasUI: true,
+      mode: "tui",
+      ui: {
+        custom(factory) {
+          late.abort();
+          return new Promise((resolve) => {
+            factoryCalls += 1;
+            factory(fakeTui, theme, {}, resolve);
+          });
+        },
+      },
+    },
+    [{ id: "q", question: "Q?", options: [{ label: "A" }] }],
+    { ...UI, signal: late.signal },
+  );
+  assert.equal(await lateReply, undefined);
+  assert.equal(factoryCalls, 1);
+
+  assert.equal(
+    await askQuestions({ hasUI: false, mode: "print", ui: {} }, [DB], UI),
+    undefined,
+  );
+  assert.throws(() => new QuestionPanel(fakeTui, theme, [], UI, () => {}));
+});
+
+test("panel maps mouse clicks past the spacer row and renders at narrow widths", async () => {
+  const q = ask([DB]);
+  const lines = q.panel().render(30);
+  assert.ok(
+    lines.every((line) => line.length <= 30),
+    lines.join("\n"),
+  );
+  const skipRow = lines.findIndex((line) => line.includes("Skip"));
+  const spacerRow = skipRow - 2;
+  assert.equal(lines[spacerRow], "");
+  assert.equal(
+    q
+      .panel()
+      .handleMouse({ type: "press", button: "left", x: 2, y: spacerRow }),
+    undefined,
+  );
+  for (const type of ["press", "click"]) {
+    q.panel().handleMouse({ type, button: "left", x: 2, y: skipRow });
+  }
+  assert.deepEqual(await q.reply, [{ id: "db", answer: DEFAULT_SKIP_ANSWER }]);
+});
+
+test("fallback dialogs offer Other and Skip, toggle multi-select, and mark recommendations", async () => {
+  const replies = [
+    (o) => o.startsWith("Postgres"),
+    (o) => o.includes("Cache"),
+    (o) => o === "Other (type custom answer)...",
+    "Metrics",
+  ];
+  const seen = [];
+  const answers = await askQuestions(
+    {
+      hasUI: true,
+      mode: "rpc",
+      ui: {
+        async select(title, options, opts) {
+          seen.push({ title, options, opts });
+          const next = replies.shift();
+          return typeof next === "function" ? options.find(next) : next;
+        },
+        async input(title, _placeholder, opts) {
+          seen.push({ title, input: true, opts });
+          return replies.shift();
+        },
+      },
+    },
+    [DB, EXTRAS],
+    UI,
+  );
+  assert.match(seen[0].title, /^Claude asks \(1\/2\): \[DB\] Which database\?/);
+  assert.equal(seen[0].opts.blockedKind, "question");
+  assert.ok(
+    seen[0].options.some((o) => o.startsWith("Postgres (recommended) — ")),
+  );
+  assert.ok(seen[0].options.includes("Skip (let Claude decide)"));
+  assert.ok(seen[1].options.includes("[ ] Cache"));
+  assert.ok(seen[2].options.includes("[x] Cache"));
+  assert.deepEqual(answers, [
+    { id: "db", answer: "Postgres" },
+    { id: "extras", answer: "Cache, Metrics" },
+  ]);
+
+  const skipped = await askQuestions(
+    {
+      hasUI: true,
+      mode: "rpc",
+      ui: {
+        async select(_title, options) {
+          assert.ok(!options.includes("Other (type custom answer)..."));
+          return "Skip (let Codex decide)";
+        },
+      },
+    },
+    [{ ...DB, allowCustom: false }],
+    { agentName: "Codex", skipAnswer: "Nobody answered." },
+  );
+  assert.deepEqual(skipped, [{ id: "db", answer: "Nobody answered." }]);
+});

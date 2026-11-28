@@ -1,0 +1,51 @@
+/** One choice of a {@link Question}. */
+export type QuestionOption = {
+    label: string;
+    /** Shown in full below the list while the option is highlighted. */
+    description?: string;
+    /** Highlighted and preselected. */
+    recommended?: boolean;
+};
+/** A question an agent asks, in the agent-neutral shape the panel renders. */
+export type Question = {
+    /** Echoed back in {@link QuestionAnswer.id}; use whatever key the agent expects. */
+    id: string;
+    question: string;
+    /** Short label shown next to the title, e.g. "DB". */
+    header?: string;
+    options: QuestionOption[];
+    /** Space ticks options; the answer lists every ticked option. */
+    multiSelect?: boolean;
+    /**
+     * Offer "Type something." for a free-text answer. Defaults to true; always
+     * on when the question has no options.
+     */
+    allowCustom?: boolean;
+    /** Warning shown under the question, e.g. that input will be visible. */
+    warning?: string;
+};
+export type QuestionAnswer = {
+    id: string;
+    answer: string;
+};
+export type QuestionUiOptions = {
+    /** Agent display name: "<agentName> asks", "Skip (let <agentName> decide)". */
+    agentName: string;
+    /** Answer sent when the user picks Skip. */
+    skipAnswer?: string;
+    /** Separator between multi-select picks (and a typed answer). */
+    joiner?: string;
+};
+/** Default answer sent back when the user picks "Skip". */
+export declare const DEFAULT_SKIP_ANSWER = "No preference, use your recommendation.";
+/**
+ * Split an agent's "(Recommended)" marker (prefix or suffix, any case) off an
+ * option label.
+ */
+export declare function splitRecommended(label: string): {
+    label: string;
+    recommended: boolean;
+};
+export declare function allowsCustom(question: Question): boolean;
+export declare function skipLabel(options: QuestionUiOptions): string;
+export declare function joinAnswers(values: string[], options: Pick<QuestionUiOptions, "joiner">): string;
