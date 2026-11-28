@@ -3,8 +3,9 @@ import { type Component, type Focusable, type TUI, type TuiMouseEvent, type TuiM
 import { type Question, type QuestionAnswer, type QuestionUiOptions } from "./questions.ts";
 /**
  * Asks questions one at a time with Pi's own SelectList: ↑↓/Enter to pick (or
- * click), Space to tick multi-select options (Enter adds the highlighted one
- * and confirms), "Type something." for a custom answer (kept alongside ticked
+ * click), Space to tick multi-select options (Enter confirms the ticked ones,
+ * or picks the highlighted one when none are ticked), "Type something." for a
+ * custom answer (kept alongside ticked
  * options), "Skip" to defer to the agent, ← (or Shift+Tab) to revisit the
  * previous question with its selection restored. Answering the last question
  * calls `done(answers)`; Esc calls `done(undefined)`.

@@ -10,7 +10,7 @@ Not to be confused with Pi's own TUI library, `@earendil-works/pi-tui`, which th
 
 `askQuestions` asks an agent's structured questions through Pi's UI and resolves with one answer per question:
 
-- **TUI:** a `QuestionPanel` overlay docked at the bottom, one question at a time. `↑↓` + `Enter` to pick (or click), `Space` to tick options on multi-select questions (`Enter` adds the highlighted option and confirms), `←` (or `Shift+Tab`) to go back with the earlier selection restored, *Type something.* for a custom answer (kept alongside ticked options), and *Skip* to let the agent decide. Recommended options are highlighted and preselected, and the highlighted option's description is shown in full below the list. `Esc` cancels.
+- **TUI:** a `QuestionPanel` overlay docked at the bottom, one question at a time. `↑↓` + `Enter` to pick (or click), `Space` to tick options on multi-select questions (`Enter` confirms the ticked options, or picks the highlighted one when none are ticked), `←` (or `Shift+Tab`) to go back with the earlier selection restored, *Type something.* for a custom answer (kept alongside ticked options), and *Skip* to let the agent decide. Recommended options are highlighted and preselected, and the highlighted option's description is shown in full below the list. `Esc` cancels.
 - **Other UIs (e.g. RPC):** plain select/input dialogs with the same *Other* and *Skip* choices, without back navigation.
 - **No UI, cancel, or abort:** resolves `undefined`. Aborting the signal closes the panel, including when the abort lands before the overlay opens.
 
@@ -42,7 +42,7 @@ const answers = await askQuestions(
 | `header` | Short label next to the title. |
 | `options[].recommended` | Highlighted and preselected. `splitRecommended` parses a `(Recommended)` prefix or suffix. |
 | `options[].description` | Shown in full while the option is highlighted. |
-| `multiSelect` | Ticked options are joined with `joiner` (default `", "`). |
+| `multiSelect` | Ticked options are joined with `joiner` (default `"; "`, since option labels often contain commas). |
 | `allowCustom` | Offer *Type something.* (default `true`; always on when there are no options). |
 | `warning` | Shown under the question, e.g. that secret input is visible. |
 

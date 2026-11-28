@@ -33,11 +33,17 @@ export type QuestionUiOptions = {
     agentName: string;
     /** Answer sent when the user picks Skip. */
     skipAnswer?: string;
-    /** Separator between multi-select picks (and a typed answer). */
+    /** Separator between multi-select picks (and a typed answer). Default {@link DEFAULT_JOINER}. */
     joiner?: string;
 };
 /** Default answer sent back when the user picks "Skip". */
 export declare const DEFAULT_SKIP_ANSWER = "No preference, use your recommendation.";
+/**
+ * Default separator between multi-select picks. Not ", ": agents' option labels
+ * often contain commas ("Full-stack (Next.js, Remix, …)"), which would make the
+ * joined answer ambiguous.
+ */
+export declare const DEFAULT_JOINER = "; ";
 /**
  * Split an agent's "(Recommended)" marker (prefix or suffix, any case) off an
  * option label.
