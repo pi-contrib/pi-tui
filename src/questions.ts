@@ -33,12 +33,19 @@ export type QuestionUiOptions = {
   agentName: string;
   /** Answer sent when the user picks Skip. */
   skipAnswer?: string;
-  /** Separator between multi-select picks (and a typed answer). */
+  /** Separator between multi-select picks (and a typed answer). Default {@link DEFAULT_JOINER}. */
   joiner?: string;
 };
 
 /** Default answer sent back when the user picks "Skip". */
 export const DEFAULT_SKIP_ANSWER = "No preference, use your recommendation.";
+
+/**
+ * Default separator between multi-select picks. Not ", ": agents' option labels
+ * often contain commas ("Full-stack (Next.js, Remix, …)"), which would make the
+ * joined answer ambiguous.
+ */
+export const DEFAULT_JOINER = "; ";
 
 const RECOMMENDED_MARKER = /^\s*\(recommended\)\s*|\s*\(recommended\)\s*$/i;
 
@@ -66,5 +73,5 @@ export function joinAnswers(
   values: string[],
   options: Pick<QuestionUiOptions, "joiner">,
 ): string {
-  return values.filter(Boolean).join(options.joiner ?? ", ");
+  return values.filter(Boolean).join(options.joiner ?? DEFAULT_JOINER);
 }

@@ -126,11 +126,30 @@ test("panel docks at the bottom and walks questions with back navigation", async
   assert.match(text, /Question 1 of 2/);
   assert.match(text, /→ Postgres/); // earlier selection restored
   q.press(UP, ENTER); // SQLite
-  q.press(" ", DOWN, ENTER); // tick Cache, then Enter adds highlighted Queue
+  q.press(" ", DOWN, " ", ENTER); // tick Cache and Queue, then confirm
   assert.deepEqual(await q.reply, [
     { id: "db", answer: "SQLite" },
-    { id: "extras", answer: "Cache, Queue" },
+    // Default joiner is "; " so labels containing commas stay unambiguous.
+    { id: "extras", answer: "Cache; Queue" },
   ]);
+});
+
+test("multi-select Enter confirms ticked options and never re-adds an unticked one", async () => {
+  // Nothing ticked: Enter picks the highlighted option.
+  let q = ask([EXTRAS]);
+  q.press(DOWN, ENTER);
+  assert.deepEqual(await q.reply, [{ id: "extras", answer: "Queue" }]);
+
+  // Something ticked: Enter on another option confirms only the ticked ones.
+  q = ask([EXTRAS]);
+  q.press(" ", DOWN, ENTER);
+  assert.deepEqual(await q.reply, [{ id: "extras", answer: "Cache" }]);
+
+  // Unticking the highlighted option then confirming does not re-add it.
+  q = ask([EXTRAS]);
+  q.press(" ", DOWN, " ", " ", ENTER); // tick Cache, tick Queue, untick Queue
+  assert.doesNotMatch(q.text(), /Enter add/);
+  assert.deepEqual(await q.reply, [{ id: "extras", answer: "Cache" }]);
 });
 
 test("panel keeps ticked options with a typed answer, honours joiner, and supports Skip", async () => {
@@ -291,7 +310,7 @@ test("fallback dialogs offer Other and Skip, toggle multi-select, and mark recom
   assert.ok(seen[2].options.includes("[x] Cache"));
   assert.deepEqual(answers, [
     { id: "db", answer: "Postgres" },
-    { id: "extras", answer: "Cache, Metrics" },
+    { id: "extras", answer: "Cache; Metrics" },
   ]);
 
   const skipped = await askQuestions(
