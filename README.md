@@ -1,6 +1,8 @@
-# pi-ui-kit
+# pi-tui
 
 > Shared [Pi](https://pi.dev) TUI components for pi-contrib delegation extensions ([pi-claude](https://github.com/pi-contrib/pi-claude), [pi-antigravity](https://github.com/pi-contrib/pi-antigravity), [pi-codex](https://github.com/pi-contrib/pi-codex)).
+
+Not to be confused with Pi's own TUI library, `@earendil-works/pi-tui`, which this package builds on (as a peer dependency).
 
 ## Components
 
@@ -15,7 +17,7 @@
 Each extension maps its agent's question format into the neutral `Question` shape:
 
 ```ts
-import { askQuestions, splitRecommended } from "@pi-contrib/pi-ui-kit";
+import { askQuestions, splitRecommended } from "@pi-contrib/pi-tui";
 
 const answers = await askQuestions(
   ctx,
@@ -52,7 +54,7 @@ Extensions depend on a release tag from GitHub, which needs no registry login:
 
 ```json
 "dependencies": {
-  "@pi-contrib/pi-ui-kit": "github:pi-contrib/pi-ui-kit#v0.1.0"
+  "@pi-contrib/pi-tui": "github:pi-contrib/pi-tui#v0.1.0"
 }
 ```
 

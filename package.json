@@ -1,10 +1,10 @@
 {
-  "name": "@pi-contrib/pi-ui-kit",
+  "name": "@pi-contrib/pi-tui",
   "version": "0.0.0",
   "description": "Shared Pi TUI components for pi-contrib delegation extensions: a bottom-docked questionnaire panel with plain-dialog fallbacks",
   "license": "MIT",
   "type": "module",
-  "repository": "https://github.com/pi-contrib/pi-ui-kit.git",
+  "repository": "https://github.com/pi-contrib/pi-tui.git",
   "keywords": [
     "pi",
     "pi-tui",

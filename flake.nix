@@ -1,5 +1,5 @@
 {
-  description = "pi-ui-kit — shared Pi TUI components for pi-contrib extensions";
+  description = "pi-tui — shared Pi TUI components for pi-contrib extensions";
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-utils.url = "github:numtide/flake-utils";
@@ -17,7 +17,7 @@
         };
         # Pack check needs no registry access; CI runs tsc, Biome, and tests after npm ci.
         checks.default =
-          pkgs.runCommand "pi-ui-kit-check"
+          pkgs.runCommand "pi-tui-check"
             {
               nativeBuildInputs = [ pkgs.nodejs_22 ];
               src = ./.;
