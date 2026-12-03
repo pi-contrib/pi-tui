@@ -1,88 +1,190 @@
 # pi-tui
 
-> Shared [Pi](https://pi.dev) TUI components for pi-contrib delegation extensions ([pi-claude](https://github.com/pi-contrib/pi-claude), [pi-antigravity](https://github.com/pi-contrib/pi-antigravity), [pi-codex](https://github.com/pi-contrib/pi-codex)).
+> Typed interactive questions, wizards, and forms for [Pi](https://pi.dev) extensions — bottom-docked TUI panel with plain-dialog fallbacks for RPC clients.
 
-Not to be confused with Pi's own TUI library, `@earendil-works/pi-tui`, which this package builds on (as a peer dependency).
+Not to be confused with Pi's own TUI library, `@earendil-works/pi-tui`, which this package builds on as a peer dependency.
 
-## Components
-
-### Question panel
-
-`askQuestions` asks an agent's structured questions through Pi's UI and resolves with one answer per question. It is agent-agnostic: it never words instructions to an agent, and its default skip and finish answers only describe what happened. Each extension maps its agent's question format in, and words its own reply from the typed answers that come back.
-
-- **TUI:** a `QuestionPanel` overlay docked at the bottom, one question at a time.
-  - `↑↓` or `1`–`9` move the highlight (or click); only `Enter` answers.
-  - `Space` ticks options on multi-select questions. `Enter` confirms the ticked options, or picks the highlighted one when none are ticked.
-  - *Type something.* opens an inline editor (`Shift+Enter` for a new line). The text is returned exactly as typed and kept alongside ticked options; blank text is refused. A question without options opens straight into the editor, and `Esc` keeps the draft.
-  - *Skip* lets the agent decide. The optional finish action ends all remaining questions at once.
-  - `←` (or `Shift+Tab`) goes back with the earlier selection and draft restored.
-  - Recommended options are highlighted and preselected; the highlighted option's description and the question's `context` are shown in full.
-  - `Esc` cancels, after a confirmation when `confirmCancel` is set.
-- **Other UIs (e.g. RPC):** plain dialogs with the same *Other*, *Skip* and finish choices, the multi-line editor for typed answers, and the same cancel confirmation, without back navigation.
-- **No UI, cancel, or abort:** resolves `undefined`. Aborting the signal closes the panel, including when the abort lands before the overlay opens.
-
-Each extension maps its agent's question format into the neutral `Question` shape:
+## Quick Start
 
 ```ts
-import { askQuestions, splitRecommended } from "@pi-contrib/pi-tui";
+import { ask, defineQuestions, q } from "@pi-contrib/pi-tui";
 
-const answers = await askQuestions(
-  ctx,
-  request.questions.map((q) => ({
-    id: q.question,
-    question: q.question,
-    header: q.header,
-    multiSelect: q.multiSelect,
-    options: q.options.map((o) => ({
-      ...splitRecommended(o.label),
-      description: o.description,
-    })),
-  })),
-  { agentName: "Claude", finishLabel: "Finish questions", signal },
-);
-// [{ id, answer, kind, selected, text? }, ...] or undefined
-```
+const questions = defineQuestions({
+  approach: q.select({
+    prompt: "Which implementation should we pursue?",
+    options: [
+      { value: "extend", label: "Extend the existing package", recommended: true },
+      { value: "new", label: "Create a new package" },
+    ],
+    allowOther: true,
+  }),
 
-| `Question` field | Meaning |
-|---|---|
-| `id` | Echoed back on the answer; use whatever key the agent expects. |
-| `header` | Short label next to the title. |
-| `context` | Background under the question, e.g. repository evidence or an example. |
-| `options[].recommended` | Highlighted and preselected. `splitRecommended` parses a `(Recommended)` prefix or suffix. |
-| `options[].description` | Shown in full while the option is highlighted. |
-| `multiSelect` | Ticked options are joined with `joiner` (default `"; "`, since option labels often contain commas). |
-| `allowCustom` | Offer *Type something.* (default `true`; always on when there are no options). |
-| `allowSkip` | Offer *Skip* (default `true`). |
-| `warning` | Shown under the question, e.g. that secret input is visible. |
+  targets: q.multiselect({
+    prompt: "Which interfaces should this support?",
+    options: [
+      { value: "tui", label: "Interactive terminal" },
+      { value: "rpc", label: "RPC client" },
+    ],
+    minSelections: 1,
+  }),
 
-| `QuestionAnswer` field | Meaning |
-|---|---|
-| `answer` | Ready-to-send text: picked labels and typed text joined with `joiner`, or `skipAnswer` / `finishAnswer`. |
-| `kind` | `"option"`, `"custom"` (the user wrote text), `"skip"`, or `"finish"` (ended by the finish action). Use it to word the reply to your agent. |
-| `selected` | Labels of the picked or ticked options, in option order. |
-| `text` | The user's own answer exactly as typed, when they wrote one. |
+  constraints: q.text({
+    prompt: "What constraints should the plan respect?",
+    multiline: true,
+    required: false,
+  }),
+});
 
-`askQuestions` options: `agentName` (required), `skipAnswer` (default `"Skipped: the user has no preference."`), `finishLabel` (offer the finish action, e.g. `"Finish questions"`), `finishAnswer` (default `"Not answered: the user finished the questions early."`), `confirmCancel` (default `false`), `joiner`, and `signal`.
+const result = await ask(ctx, questions, {
+  layout: "wizard",
+  steps: [
+    { title: "Approach", fields: ["approach"] },
+    { title: "Scope", fields: ["targets", "constraints"] },
+  ],
+});
 
-## Installation
-
-Extensions depend on a release tag from GitHub, which needs no registry login:
-
-```json
-"dependencies": {
-  "@pi-contrib/pi-tui": "github:pi-contrib/pi-tui#v0.1.0"
+if (result.status === "completed") {
+  result.values.approach;    // "extend" | "new" | (string & {})
+  result.values.targets;     // ("tui" | "rpc")[]
+  result.values.constraints; // string | undefined
 }
 ```
 
-The compiled `dist/` is committed so git installs need no build step; CI fails if it is stale. `@earendil-works/pi-coding-agent` and `@earendil-works/pi-tui` are peer dependencies provided by Pi at runtime. Releases are also published to GitHub Packages.
+Option `value` literals are inferred automatically — no `as const` needed.
+
+## Field Builders (`q.*`)
+
+| Builder | Value Type | Key Options |
+|---|---|---|
+| `q.select` | `V` (or `V \| (string & {})` with `allowOther: true`) | `options`, `allowOther`, `otherLabel`, `otherPlaceholder`, `default` |
+| `q.multiselect` | `V[]` (or `(V \| (string & {}))[]` with `allowOther: true`) | `options`, `allowOther`, `minSelections`, `maxSelections`, `default` |
+| `q.text` | `string` | `multiline`, `secret`, `placeholder`, `default` |
+| `q.confirm` | `boolean` | `yesLabel`, `noLabel`, `default` |
+
+Every field also supports:
+- `prompt` (required), `description`, `badge`, `warning`
+- `required` (default `true`; `false` widens the inferred type to `T | undefined`)
+- `allowSkip` (default `false`; overrides global `ask()` `allowSkip`)
+- `when: (answers) => boolean` — hides the field dynamically while preserving drafts if re-shown
+- `validate: (value, answers) => string | undefined` — inline validation message on submit
+
+`q.text({ secret: true })` renders masked bullets (`•`) in the TUI and displays a visible-input warning in plain RPC dialogs. `secret: true` cannot be combined with `multiline: true`.
+
+## Layouts & Keyboard Navigation
+
+Pass `layout` to `ask(ctx, questions, options)`:
+
+- **`"sequential"`** (default): one question per screen with fast single-keystroke `Enter` confirmation, `1`–`9` highlight jumps, `Space` tick toggle on multiselect, `y`/`n` on confirm, `←` / `Shift+Tab` back navigation, and `Esc` cancel.
+- **`"wizard"`**: multi-step flow with progress breadcrumbs (`✓ 1. Approach › 2. Scope`). Every schema field must appear in `steps` once (omitting `steps` defaults to one step per field). Steps support `when: (answers) => boolean` with full inferred types for `answers`.
+- **`"form"`**: all visible fields on a single scrollable screen.
+
+On multi-field steps and `"form"` screens:
+- `Tab` / `Shift+Tab` cycle focus between fields and step buttons (`← Back`, `Next →` / `Submit`).
+- **Smart Enter**: confirms the focused field and advances focus to the next field (or validates & submits the step on the last field).
+- `Ctrl+Enter` (or `Ctrl+S`) validates and submits the step from anywhere.
+- In multiline text / `allowOther` editors, `Shift+Enter` inserts a new line and `Esc` exits the inline `Other` editor back to the option list while keeping the draft.
+
+## Result Shape
+
+`ask()` always returns a discriminated union:
+
+```ts
+type AskResult<Values, Meta> =
+  | { status: "completed"; values: Values; meta: Meta }
+  | { status: "finished"; values: Partial<Values>; meta: Meta }
+  | { status: "cancelled"; reason: "user" | "aborted" | "no-ui" };
+```
+
+`result.meta[key]` records exact provenance without complicating `result.values`:
+- `kind`: `"answered" | "other" | "skipped" | "unreached" | "hidden"`
+- `selected` / `labels`: picked option values and labels (in option order) for `select` / `multiselect`
+- `otherText`: verbatim custom text when `allowOther` was used
+
+## `ask()` Options
+
+| Option | Meaning |
+|---|---|
+| `layout` | `"sequential"` (default), `"wizard"`, or `"form"` |
+| `steps` | Wizard step definitions (`{ title, description?, fields, when? }[]`) |
+| `title` / `description` | Optional panel/dialog header and subtitle |
+| `allowSkip` | Allow skipping all questions by default (`false`) |
+| `skipLabel` | Skip action label (default `"Skip"`) |
+| `finishLabel` | Enable an early-finish action resolving `{ status: "finished", values, meta }` |
+| `confirmCancel` | `true` or `{ title?, message? }` to confirm before `Esc` discards answers |
+| `blockedMessage` | Status text reported for Pi's blocked indicator (OSC 7501) |
+| `initialValues` | Pre-populated field values overriding field defaults |
+| `signal` | `AbortSignal` that closes the UI and resolves `{ status: "cancelled", reason: "aborted" }` |
+
+## Dynamic Runtime Schemas (Delegation Extensions)
+
+Extensions receiving runtime question arrays from external agents build schemas with the same API:
+
+```ts
+import {
+  type AnyField,
+  ask,
+  defineQuestions,
+  q,
+  splitRecommended,
+} from "@pi-contrib/pi-tui";
+
+const schema = defineQuestions(
+  Object.fromEntries(
+    request.questions.map((item): [string, AnyField] => [
+      item.id,
+      item.multiSelect
+        ? q.multiselect({
+            prompt: item.question,
+            badge: item.header,
+            options: item.options.map((o) => {
+              const { label, recommended } = splitRecommended(o.label);
+              return { value: label, label, description: o.description, recommended };
+            }),
+            allowOther: true,
+          })
+        : q.select({
+            prompt: item.question,
+            badge: item.header,
+            options: item.options.map((o) => {
+              const { label, recommended } = splitRecommended(o.label);
+              return { value: label, label, description: o.description, recommended };
+            }),
+            allowOther: true,
+          }),
+    ]),
+  ),
+);
+
+const result = await ask(ctx, schema, {
+  title: "Claude asks",
+  allowSkip: true,
+  skipLabel: "Skip (let Claude decide)",
+  finishLabel: "Finish questions",
+  signal,
+});
+```
+
+## Non-TUI / RPC Fallback
+
+When `ctx.mode !== "tui"` or `ctx.ui.custom` is unavailable, `ask()` walks visible steps and fields sequentially through Pi's native `select`, `input`, and `editor` dialogs with step title prefixes, dynamic `when`, validation / `minSelections` re-prompt loops, `allowOther`, `allowSkip`, `finishLabel`, and `confirmCancel`.
+
+## Installation
+
+```json
+"dependencies": {
+  "@pi-contrib/pi-tui": "github:pi-contrib/pi-tui#v0.2.0"
+}
+```
+
+The compiled `dist/` is committed so git installs need no build step; CI fails if it is stale. `@earendil-works/pi-coding-agent` and `@earendil-works/pi-tui` are peer dependencies provided by Pi at runtime.
 
 ## Development
 
 ```bash
 npm install
-npm run check   # tsc
+npm run check   # tsc (src + type tests)
 npm run lint    # Biome
-npm test        # builds dist/, then runs the tests against it
+npm test        # builds dist/, then runs unit/TUI/RPC tests
 npm run check:dist
 ```
 
