@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0](https://github.com/pi-contrib/pi-tui/compare/v0.1.0...v0.2.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* Removed askQuestions, QuestionPanel, and legacy Question/QuestionAnswer helpers in favor of defineQuestions, q, ask, AskPanel, and MaskedInput.
+
+### Features
+
+* rewrite around typed defineQuestions, q.*, and ask API ([#3](https://github.com/pi-contrib/pi-tui/issues/3)) ([b86d562](https://github.com/pi-contrib/pi-tui/commit/b86d56241344889def89da8361770239d1e9f8c9))
+
 ## 0.1.0 (2026-11-28)
 
 
