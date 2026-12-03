@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/pi-contrib/pi-tui/compare/v0.2.0...v0.2.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* rename ask to askQuestions and q to question for API parity ([fa30c15](https://github.com/pi-contrib/pi-tui/commit/fa30c15a61dfe18eef248cad840bb9953706af12))
+
 ## [0.2.0](https://github.com/pi-contrib/pi-tui/compare/v0.1.0...v0.2.0) (2026-12-03)
 
 

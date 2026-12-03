@@ -1,6 +1,6 @@
 {
   "name": "@pi-contrib/pi-tui",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Typed interactive questions, wizards, and forms for Pi extensions (bottom-docked TUI panel with RPC dialog fallback)",
   "license": "MIT",
   "type": "module",
