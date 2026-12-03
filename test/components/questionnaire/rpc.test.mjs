@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ask, defineQuestions, q } from "../../../dist/index.js";
+import {
+  askQuestions,
+  defineQuestions,
+  question,
+} from "../../../dist/index.js";
 
 test("RPC fallback walks wizard steps sequentially with step prefixes, validation, and dynamic when", async () => {
   const questions = defineQuestions({
-    approach: q.select({
+    approach: question.select({
       prompt: "Which implementation?",
       options: [
         {
@@ -17,11 +21,11 @@ test("RPC fallback walks wizard steps sequentially with step prefixes, validatio
       ],
       allowOther: true,
     }),
-    packageName: q.text({
+    packageName: question.text({
       prompt: "Package name?",
       when: (a) => a.approach === "new",
     }),
-    targets: q.multiselect({
+    targets: question.multiselect({
       prompt: "Targets?",
       options: [
         { value: "tui", label: "Interactive terminal" },
@@ -29,7 +33,7 @@ test("RPC fallback walks wizard steps sequentially with step prefixes, validatio
       ],
       minSelections: 1,
     }),
-    constraints: q.text({
+    constraints: question.text({
       prompt: "Constraints?",
       multiline: true,
       required: false,
@@ -46,7 +50,7 @@ test("RPC fallback walks wizard steps sequentially with step prefixes, validatio
   ];
   const seen = [];
 
-  const result = await ask(
+  const result = await askQuestions(
     {
       hasUI: true,
       mode: "rpc",
@@ -112,13 +116,13 @@ test("RPC fallback walks wizard steps sequentially with step prefixes, validatio
 
 test("RPC fallback warns on secret text, validates custom rules, and distinguishes confirm No vs cancel", async () => {
   const schema = defineQuestions({
-    secret: q.text({
+    secret: question.text({
       prompt: "API token?",
       secret: true,
       validate: (val) =>
         val.startsWith("sk-") ? undefined : "Token must start with sk-",
     }),
-    confirm: q.confirm({
+    confirm: question.confirm({
       prompt: "Continue?",
       yesLabel: "Proceed",
       noLabel: "Stop",
@@ -129,7 +133,7 @@ test("RPC fallback warns on secret text, validates custom rules, and distinguish
   const selectReplies = [undefined, "Stop"]; // Esc first (confirmCancel says keep going), then "Stop"
   const seen = [];
 
-  const result = await ask(
+  const result = await askQuestions(
     {
       hasUI: true,
       mode: "rpc",
@@ -167,13 +171,13 @@ test("RPC fallback warns on secret text, validates custom rules, and distinguish
 
 test("RPC fallback supports allowOther, allowSkip, and finishLabel", async () => {
   const schema = defineQuestions({
-    first: q.select({
+    first: question.select({
       prompt: "First?",
       options: [{ value: "a", label: "A" }],
       allowOther: true,
     }),
-    second: q.text({ prompt: "Second?" }),
-    third: q.text({ prompt: "Third?" }),
+    second: question.text({ prompt: "Second?" }),
+    third: question.text({ prompt: "Third?" }),
   });
 
   const selectReplies = [
@@ -181,7 +185,7 @@ test("RPC fallback supports allowOther, allowSkip, and finishLabel", async () =>
     "Skip (let agent decide)",
     "Finish questions",
   ];
-  const result = await ask(
+  const result = await askQuestions(
     {
       hasUI: true,
       mode: "rpc",

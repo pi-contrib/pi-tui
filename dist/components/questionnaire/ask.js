@@ -13,7 +13,7 @@ import { resolveSteps, validateFieldConfigs, } from "./state.js";
  * - Returns `{ status: "cancelled", reason }` on user cancel, `AbortSignal`,
  *   or unavailable UI.
  */
-export async function ask(ctx, questionSet, options) {
+export async function askQuestions(ctx, questionSet, options) {
     const globalAllowSkip = options?.allowSkip === true;
     // Validate field & step configuration eagerly before inspecting UI state.
     validateFieldConfigs(questionSet, globalAllowSkip);

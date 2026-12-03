@@ -1,10 +1,10 @@
 import {
   type AnyField,
   type AskContext,
-  ask,
+  askQuestions,
   defineQuestions,
   type InferValues,
-  q,
+  question,
 } from "../../../src/index.ts";
 
 type Expect<T extends true> = T;
@@ -15,7 +15,7 @@ type Equal<A, B> =
 
 // 1. Exact API snippet from the design spec (no `as const` needed)
 const questions = defineQuestions({
-  approach: q.select({
+  approach: question.select({
     prompt: "Which implementation should we pursue?",
     options: [
       { value: "extend", label: "Extend the existing package" },
@@ -24,7 +24,7 @@ const questions = defineQuestions({
     allowOther: true,
   }),
 
-  targets: q.multiselect({
+  targets: question.multiselect({
     prompt: "Which interfaces should this support?",
     options: [
       { value: "tui", label: "Interactive terminal" },
@@ -33,7 +33,7 @@ const questions = defineQuestions({
     minSelections: 1,
   }),
 
-  constraints: q.text({
+  constraints: question.text({
     prompt: "What constraints should the plan respect?",
     multiline: true,
     required: false,
@@ -51,7 +51,7 @@ type _CheckConstraints = Expect<
 
 // 2. Strict select (no allowOther), confirm, conditional `when`, allowSkip, validate
 const detailed = defineQuestions({
-  mode: q.select({
+  mode: question.select({
     prompt: "Mode?",
     options: [
       { value: "fast", label: "Fast" },
@@ -64,20 +64,20 @@ const detailed = defineQuestions({
       return undefined;
     },
   }),
-  confirm: q.confirm({
+  confirm: question.confirm({
     prompt: "Proceed?",
     default: true,
   }),
-  reason: q.text({
+  reason: question.text({
     prompt: "Why?",
     when: (answers) => answers.mode === "safe",
   }),
-  token: q.text({
+  token: question.text({
     prompt: "Token?",
     secret: true,
     allowSkip: true,
   }),
-  extras: q.multiselect({
+  extras: question.multiselect({
     prompt: "Extras?",
     options: [
       { value: "cache", label: "Cache" },
@@ -100,7 +100,7 @@ type _CheckExtras = Expect<
 declare const ctx: AskContext;
 
 export async function verifyAskTypes() {
-  const r1 = await ask(ctx, questions, {
+  const r1 = await askQuestions(ctx, questions, {
     layout: "wizard",
     steps: [
       { title: "Approach", fields: ["approach"] },
@@ -121,7 +121,7 @@ export async function verifyAskTypes() {
 
   // Conditional wizard step widens fields in that step to `| undefined`
   // and types `answers` inside `steps[].when`
-  const r2 = await ask(ctx, questions, {
+  const r2 = await askQuestions(ctx, questions, {
     layout: "wizard",
     steps: [
       { title: "Approach", fields: ["approach"] },
@@ -151,7 +151,7 @@ export async function verifyAskTypes() {
   }
 
   // Global allowSkip widens every field to `| undefined`
-  const r3 = await ask(ctx, detailed, { allowSkip: true });
+  const r3 = await askQuestions(ctx, detailed, { allowSkip: true });
   if (r3.status === "completed") {
     type _CheckGlobalSkipMode = Expect<
       Equal<typeof r3.values.mode, "fast" | "safe" | undefined>
@@ -161,7 +161,7 @@ export async function verifyAskTypes() {
   }
 
   // Invalid step field key is caught at compile time
-  await ask(ctx, questions, {
+  await askQuestions(ctx, questions, {
     layout: "wizard",
     steps: [
       {
@@ -176,7 +176,7 @@ export async function verifyAskTypes() {
   const dynamicEntries: Array<[string, AnyField]> = [
     [
       "db",
-      q.select({
+      question.select({
         prompt: "Which database?",
         options: [{ value: "pg", label: "Postgres", recommended: true }],
         allowOther: true,
@@ -184,14 +184,14 @@ export async function verifyAskTypes() {
     ],
     [
       "secret",
-      q.text({
+      question.text({
         prompt: "API key?",
         secret: true,
       }),
     ],
   ];
   const dynamicSchema = defineQuestions(Object.fromEntries(dynamicEntries));
-  const r4 = await ask(ctx, dynamicSchema, {
+  const r4 = await askQuestions(ctx, dynamicSchema, {
     allowSkip: true,
     skipLabel: "Skip (let Claude decide)",
     finishLabel: "Finish questions",

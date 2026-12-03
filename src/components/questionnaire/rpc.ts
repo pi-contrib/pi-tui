@@ -28,7 +28,7 @@ import {
   validateField,
 } from "./state.ts";
 
-/** The slice of Pi's extension context needed by {@link ask}. */
+/** The slice of Pi's extension context needed by {@link askQuestions}. */
 export type AskContext = {
   hasUI: boolean;
   mode: string;

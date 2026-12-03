@@ -1,5 +1,5 @@
 import type { AnswerMap, AnyField, FieldMeta, MultiSelectField, QuestionSchema, QuestionSet, SelectField } from "./schema.ts";
-/** Layout strategy for {@link ask}. */
+/** Layout strategy for {@link askQuestions}. */
 export type AskLayout = "sequential" | "wizard" | "form";
 /** Normalized internal step definition produced by {@link resolveSteps}. */
 export type ResolvedStep = {

@@ -1,4 +1,4 @@
-/** One selectable option on `q.select` or `q.multiselect`. */
+/** One selectable option on `question.select` or `question.multiselect`. */
 export type SelectOption<V extends string = string> = {
     readonly value: V;
     readonly label: string;
@@ -77,7 +77,7 @@ export type ConfirmField<Required extends boolean = boolean, AllowSkip extends b
     readonly validate?: StoredValidator;
 };
 export type AnyField = SelectField<string, boolean, boolean, boolean, WhenPredicate | undefined> | MultiSelectField<string, boolean, boolean, boolean, WhenPredicate | undefined> | TextField<boolean, boolean, WhenPredicate | undefined> | ConfirmField<boolean, boolean, WhenPredicate | undefined>;
-/** Record mapping field keys to `q.*` definitions. */
+/** Record mapping field keys to `question.*` definitions. */
 export type QuestionSchema = Readonly<Record<string, AnyField>>;
 declare const QUESTION_SET_BRAND: unique symbol;
 /**
@@ -124,7 +124,7 @@ export type FieldMeta = {
 export type InferMeta<Q extends QuestionSet<QuestionSchema> | QuestionSchema> = {
     [K in keyof FieldsOf<Q> & string]: FieldMeta;
 };
-/** Why an `ask()` call did not produce answers. */
+/** Why an `askQuestions()` call did not produce answers. */
 export type CancelReason = "user" | "aborted" | "no-ui";
 export type CompletedAskResult<Values, Meta> = {
     status: "completed";
@@ -245,14 +245,14 @@ declare function buildMultiSelect<const O extends readonly SelectOption<string>[
     readonly options: O;
 }): MultiSelectField<O[number]["value"], OptBool<C, "allowOther", false>, OptBool<C, "required", true>, OptBool<C, "allowSkip", false>, OptWhen<C>>;
 /** Field builders for {@link defineQuestions}. */
-export declare const q: {
+export declare const question: {
     readonly select: typeof buildSelect;
     readonly multiselect: typeof buildMultiSelect;
     readonly text: <const C extends TextConfig>(config: C) => TextField<OptBool<C, "required", true>, OptBool<C, "allowSkip", false>, OptWhen<C>>;
     readonly confirm: <const C extends ConfirmConfig>(config: C) => ConfirmField<OptBool<C, "required", true>, OptBool<C, "allowSkip", false>, OptWhen<C>>;
 };
 /**
- * Define a typed set of questions for {@link ask}. Works both for static object
+ * Define a typed set of questions for {@link askQuestions}. Works both for static object
  * literals (preserving option value literal types) and runtime-built records.
  */
 export declare function defineQuestions<const S extends QuestionSchema>(fields: S): QuestionSet<S>;

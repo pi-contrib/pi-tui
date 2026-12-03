@@ -23,7 +23,7 @@ import {
 
 export type { AskContext, ConfirmCancelConfig };
 
-/** One typed step in `ask(ctx, questions, { layout: "wizard", steps })`. */
+/** One typed step in `askQuestions(ctx, questions, { layout: "wizard", steps })`. */
 export type WizardStep<S extends QuestionSchema = QuestionSchema> = {
   readonly title: string;
   readonly description?: string;
@@ -83,7 +83,7 @@ export type AskOptions<S extends QuestionSchema = QuestionSchema> = {
  * - Returns `{ status: "cancelled", reason }` on user cancel, `AbortSignal`,
  *   or unavailable UI.
  */
-export async function ask<
+export async function askQuestions<
   S extends QuestionSchema,
   const Opts extends AskOptions<S> = Record<never, never>,
 >(

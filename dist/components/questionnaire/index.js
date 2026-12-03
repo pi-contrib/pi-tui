@@ -1,3 +1,3 @@
-export { ask, } from "./ask.js";
+export { askQuestions, } from "./ask.js";
 export { AskPanel, } from "./panel.js";
-export { defineQuestions, q, splitRecommended, } from "./schema.js";
+export { defineQuestions, question, splitRecommended, } from "./schema.js";

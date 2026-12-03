@@ -3,7 +3,7 @@ import { type AskContext } from "./rpc.ts";
 import type { AskResult, InferMeta, InferValues, OptBool, QuestionSchema, QuestionSet } from "./schema.ts";
 import { type AskLayout } from "./state.ts";
 export type { AskContext, ConfirmCancelConfig };
-/** One typed step in `ask(ctx, questions, { layout: "wizard", steps })`. */
+/** One typed step in `askQuestions(ctx, questions, { layout: "wizard", steps })`. */
 export type WizardStep<S extends QuestionSchema = QuestionSchema> = {
     readonly title: string;
     readonly description?: string;
@@ -52,4 +52,4 @@ export type AskOptions<S extends QuestionSchema = QuestionSchema> = {
  * - Returns `{ status: "cancelled", reason }` on user cancel, `AbortSignal`,
  *   or unavailable UI.
  */
-export declare function ask<S extends QuestionSchema, const Opts extends AskOptions<S> = Record<never, never>>(ctx: AskContext, questionSet: QuestionSet<S>, options?: Opts & AskOptions<S>): Promise<AskResult<InferValues<S, OptBool<Opts, "allowSkip", false>, ConditionalStepKeys<Opts>>, InferMeta<S>>>;
+export declare function askQuestions<S extends QuestionSchema, const Opts extends AskOptions<S> = Record<never, never>>(ctx: AskContext, questionSet: QuestionSet<S>, options?: Opts & AskOptions<S>): Promise<AskResult<InferValues<S, OptBool<Opts, "allowSkip", false>, ConditionalStepKeys<Opts>>, InferMeta<S>>>;

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CURSOR_MARKER } from "@earendil-works/pi-tui";
-import { AskPanel, ask, defineQuestions, q } from "../../../dist/index.js";
+import {
+  AskPanel,
+  askQuestions,
+  defineQuestions,
+  question,
+} from "../../../dist/index.js";
 
 const UP = "\x1b[A";
 const DOWN = "\x1b[B";
@@ -38,7 +43,7 @@ function openPanel(
   let panel;
   let overlay;
   const fakeTui = makeFakeTui(rows, columns);
-  const reply = ask(
+  const reply = askQuestions(
     {
       hasUI: true,
       mode: "tui",
@@ -75,7 +80,7 @@ function openPanel(
 
 test("wizard layout with single-field and multi-field steps (design spec flow)", async () => {
   const questions = defineQuestions({
-    approach: q.select({
+    approach: question.select({
       prompt: "Which implementation should we pursue?",
       options: [
         {
@@ -89,7 +94,7 @@ test("wizard layout with single-field and multi-field steps (design spec flow)",
       allowOther: true,
     }),
 
-    targets: q.multiselect({
+    targets: question.multiselect({
       prompt: "Which interfaces should this support?",
       options: [
         { value: "tui", label: "Interactive terminal" },
@@ -98,7 +103,7 @@ test("wizard layout with single-field and multi-field steps (design spec flow)",
       minSelections: 1,
     }),
 
-    constraints: q.text({
+    constraints: question.text({
       prompt: "What constraints should the plan respect?",
       multiline: true,
       required: false,
@@ -171,7 +176,7 @@ test("wizard layout with single-field and multi-field steps (design spec flow)",
 
 test("multi-field step validates all fields on submit and focuses first invalid field", async () => {
   const questions = defineQuestions({
-    targets: q.multiselect({
+    targets: question.multiselect({
       prompt: "Targets?",
       options: [
         { value: "tui", label: "TUI" },
@@ -179,7 +184,7 @@ test("multi-field step validates all fields on submit and focuses first invalid 
       ],
       minSelections: 2,
     }),
-    notes: q.text({
+    notes: question.text({
       prompt: "Notes?",
       required: false,
     }),
@@ -202,18 +207,18 @@ test("multi-field step validates all fields on submit and focuses first invalid 
 
 test("conditional `when` on fields and wizard steps hides/shows dynamically and keeps drafts", async () => {
   const questions = defineQuestions({
-    approach: q.select({
+    approach: question.select({
       prompt: "Approach?",
       options: [
         { value: "extend", label: "Extend" },
         { value: "new", label: "New" },
       ],
     }),
-    packageName: q.text({
+    packageName: question.text({
       prompt: "Package name?",
       when: (a) => a.approach === "new",
     }),
-    confirm: q.confirm({
+    confirm: question.confirm({
       prompt: "Ship it?",
       default: true,
     }),
@@ -270,9 +275,9 @@ test("conditional `when` on fields and wizard steps hides/shows dynamically and 
   });
 });
 
-test("q.text({ secret: true }) masks input in TUI render output", async () => {
+test("question.text({ secret: true }) masks input in TUI render output", async () => {
   const questions = defineQuestions({
-    apiKey: q.text({
+    apiKey: question.text({
       prompt: "API key?",
       secret: true,
       placeholder: "sk-...",
@@ -298,7 +303,7 @@ test("q.text({ secret: true }) masks input in TUI render output", async () => {
 
 test("sequential select & multiselect support allowOther verbatim text, drafts, allowSkip, and finishLabel", async () => {
   const questions = defineQuestions({
-    extras: q.multiselect({
+    extras: question.multiselect({
       prompt: "Extras?",
       options: [
         { value: "cache", label: "Cache" },
@@ -306,11 +311,11 @@ test("sequential select & multiselect support allowOther verbatim text, drafts, 
       ],
       allowOther: true,
     }),
-    db: q.select({
+    db: question.select({
       prompt: "Database?",
       options: [{ value: "pg", label: "Postgres" }],
     }),
-    region: q.text({
+    region: question.text({
       prompt: "Region?",
     }),
   });
@@ -356,9 +361,9 @@ test("sequential select & multiselect support allowOther verbatim text, drafts, 
   });
 });
 
-test("q.confirm supports y/n hotkeys, custom labels, and inline confirm in form layout", async () => {
+test("question.confirm supports y/n hotkeys, custom labels, and inline confirm in form layout", async () => {
   const single = defineQuestions({
-    deploy: q.confirm({
+    deploy: question.confirm({
       prompt: "Deploy now?",
       yesLabel: "Deploy",
       noLabel: "Hold off",
@@ -373,8 +378,8 @@ test("q.confirm supports y/n hotkeys, custom labels, and inline confirm in form 
   });
 
   const form = defineQuestions({
-    a: q.confirm({ prompt: "Enable telemetry?", default: false }),
-    b: q.confirm({ prompt: "Auto-update?", default: true }),
+    a: question.confirm({ prompt: "Enable telemetry?", default: false }),
+    b: question.confirm({ prompt: "Auto-update?", default: true }),
   });
   const f = openPanel(form, { layout: "form" });
   f.press("y", ENTER, RIGHT, ENTER); // a=true, move to b, toggle to false, submit
@@ -387,7 +392,7 @@ test("q.confirm supports y/n hotkeys, custom labels, and inline confirm in form 
 
 test("confirmCancel guards Esc, AbortSignal closes panel, and narrow widths stay within bounds", async () => {
   const schema = defineQuestions({
-    pick: q.select({
+    pick: question.select({
       prompt: "Choose?",
       options: [
         { value: "a", label: "Alpha" },
@@ -423,7 +428,7 @@ test("confirmCancel guards Esc, AbortSignal closes panel, and narrow widths stay
 
   // Abort between check and factory execution
   const lateAbort = new AbortController();
-  const lateReply = ask(
+  const lateReply = askQuestions(
     {
       hasUI: true,
       mode: "tui",
@@ -451,21 +456,21 @@ test("confirmCancel guards Esc, AbortSignal closes panel, and narrow widths stay
 
 test("form layout scrolls viewport on short terminals and supports mouse selection", async () => {
   const schema = defineQuestions({
-    f1: q.select({
+    f1: question.select({
       prompt: "Field 1?",
       options: [
         { value: "1a", label: "One A" },
         { value: "1b", label: "One B" },
       ],
     }),
-    f2: q.select({
+    f2: question.select({
       prompt: "Field 2?",
       options: [
         { value: "2a", label: "Two A" },
         { value: "2b", label: "Two B" },
       ],
     }),
-    f3: q.select({
+    f3: question.select({
       prompt: "Field 3?",
       options: [
         { value: "3a", label: "Three A" },

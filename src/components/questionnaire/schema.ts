@@ -1,4 +1,4 @@
-/** One selectable option on `q.select` or `q.multiselect`. */
+/** One selectable option on `question.select` or `question.multiselect`. */
 export type SelectOption<V extends string = string> = {
   readonly value: V;
   readonly label: string;
@@ -119,7 +119,7 @@ export type AnyField =
   | TextField<boolean, boolean, WhenPredicate | undefined>
   | ConfirmField<boolean, boolean, WhenPredicate | undefined>;
 
-/** Record mapping field keys to `q.*` definitions. */
+/** Record mapping field keys to `question.*` definitions. */
 export type QuestionSchema = Readonly<Record<string, AnyField>>;
 
 const QUESTION_SET_BRAND = Symbol("pi-tui.QuestionSet");
@@ -230,7 +230,7 @@ export type InferMeta<Q extends QuestionSet<QuestionSchema> | QuestionSchema> =
     [K in keyof FieldsOf<Q> & string]: FieldMeta;
   };
 
-/** Why an `ask()` call did not produce answers. */
+/** Why an `askQuestions()` call did not produce answers. */
 export type CancelReason = "user" | "aborted" | "no-ui";
 
 export type CompletedAskResult<Values, Meta> = {
@@ -514,7 +514,7 @@ function buildMultiSelect(
 }
 
 /** Field builders for {@link defineQuestions}. */
-export const q = {
+export const question = {
   select: buildSelect,
   multiselect: buildMultiSelect,
 
@@ -567,7 +567,7 @@ export const q = {
 } as const;
 
 /**
- * Define a typed set of questions for {@link ask}. Works both for static object
+ * Define a typed set of questions for {@link askQuestions}. Works both for static object
  * literals (preserving option value literal types) and runtime-built records.
  */
 export function defineQuestions<const S extends QuestionSchema>(

@@ -7,10 +7,10 @@ Not to be confused with Pi's own TUI library, `@earendil-works/pi-tui`, which th
 ## Quick Start
 
 ```ts
-import { ask, defineQuestions, q } from "@pi-contrib/pi-tui";
+import { askQuestions, defineQuestions, question } from "@pi-contrib/pi-tui";
 
 const questions = defineQuestions({
-  approach: q.select({
+  approach: question.select({
     prompt: "Which implementation should we pursue?",
     options: [
       { value: "extend", label: "Extend the existing package", recommended: true },
@@ -19,7 +19,7 @@ const questions = defineQuestions({
     allowOther: true,
   }),
 
-  targets: q.multiselect({
+  targets: question.multiselect({
     prompt: "Which interfaces should this support?",
     options: [
       { value: "tui", label: "Interactive terminal" },
@@ -28,14 +28,14 @@ const questions = defineQuestions({
     minSelections: 1,
   }),
 
-  constraints: q.text({
+  constraints: question.text({
     prompt: "What constraints should the plan respect?",
     multiline: true,
     required: false,
   }),
 });
 
-const result = await ask(ctx, questions, {
+const result = await askQuestions(ctx, questions, {
   layout: "wizard",
   steps: [
     { title: "Approach", fields: ["approach"] },
@@ -52,27 +52,27 @@ if (result.status === "completed") {
 
 Option `value` literals are inferred automatically — no `as const` needed.
 
-## Field Builders (`q.*`)
+## Field Builders (`question.*`)
 
 | Builder | Value Type | Key Options |
 |---|---|---|
-| `q.select` | `V` (or `V \| (string & {})` with `allowOther: true`) | `options`, `allowOther`, `otherLabel`, `otherPlaceholder`, `default` |
-| `q.multiselect` | `V[]` (or `(V \| (string & {}))[]` with `allowOther: true`) | `options`, `allowOther`, `minSelections`, `maxSelections`, `default` |
-| `q.text` | `string` | `multiline`, `secret`, `placeholder`, `default` |
-| `q.confirm` | `boolean` | `yesLabel`, `noLabel`, `default` |
+| `question.select` | `V` (or `V \| (string & {})` with `allowOther: true`) | `options`, `allowOther`, `otherLabel`, `otherPlaceholder`, `default` |
+| `question.multiselect` | `V[]` (or `(V \| (string & {}))[]` with `allowOther: true`) | `options`, `allowOther`, `minSelections`, `maxSelections`, `default` |
+| `question.text` | `string` | `multiline`, `secret`, `placeholder`, `default` |
+| `question.confirm` | `boolean` | `yesLabel`, `noLabel`, `default` |
 
 Every field also supports:
 - `prompt` (required), `description`, `badge`, `warning`
 - `required` (default `true`; `false` widens the inferred type to `T | undefined`)
-- `allowSkip` (default `false`; overrides global `ask()` `allowSkip`)
+- `allowSkip` (default `false`; overrides global `askQuestions()` `allowSkip`)
 - `when: (answers) => boolean` — hides the field dynamically while preserving drafts if re-shown
 - `validate: (value, answers) => string | undefined` — inline validation message on submit
 
-`q.text({ secret: true })` renders masked bullets (`•`) in the TUI and displays a visible-input warning in plain RPC dialogs. `secret: true` cannot be combined with `multiline: true`.
+`question.text({ secret: true })` renders masked bullets (`•`) in the TUI and displays a visible-input warning in plain RPC dialogs. `secret: true` cannot be combined with `multiline: true`.
 
 ## Layouts & Keyboard Navigation
 
-Pass `layout` to `ask(ctx, questions, options)`:
+Pass `layout` to `askQuestions(ctx, questions, options)`:
 
 - **`"sequential"`** (default): one question per screen with fast single-keystroke `Enter` confirmation, `1`–`9` highlight jumps, `Space` tick toggle on multiselect, `y`/`n` on confirm, `←` / `Shift+Tab` back navigation, and `Esc` cancel.
 - **`"wizard"`**: multi-step flow with progress breadcrumbs (`✓ 1. Approach › 2. Scope`). Every schema field must appear in `steps` once (omitting `steps` defaults to one step per field). Steps support `when: (answers) => boolean` with full inferred types for `answers`.
@@ -86,7 +86,7 @@ On multi-field steps and `"form"` screens:
 
 ## Result Shape
 
-`ask()` always returns a discriminated union:
+`askQuestions()` always returns a discriminated union:
 
 ```ts
 type AskResult<Values, Meta> =
@@ -100,7 +100,7 @@ type AskResult<Values, Meta> =
 - `selected` / `labels`: picked option values and labels (in option order) for `select` / `multiselect`
 - `otherText`: verbatim custom text when `allowOther` was used
 
-## `ask()` Options
+## `askQuestions()` Options
 
 | Option | Meaning |
 |---|---|
@@ -122,9 +122,9 @@ Extensions receiving runtime question arrays from external agents build schemas 
 ```ts
 import {
   type AnyField,
-  ask,
+  askQuestions,
   defineQuestions,
-  q,
+  question,
   splitRecommended,
 } from "@pi-contrib/pi-tui";
 
@@ -133,7 +133,7 @@ const schema = defineQuestions(
     request.questions.map((item): [string, AnyField] => [
       item.id,
       item.multiSelect
-        ? q.multiselect({
+        ? question.multiselect({
             prompt: item.question,
             badge: item.header,
             options: item.options.map((o) => {
@@ -142,7 +142,7 @@ const schema = defineQuestions(
             }),
             allowOther: true,
           })
-        : q.select({
+        : question.select({
             prompt: item.question,
             badge: item.header,
             options: item.options.map((o) => {
@@ -155,7 +155,7 @@ const schema = defineQuestions(
   ),
 );
 
-const result = await ask(ctx, schema, {
+const result = await askQuestions(ctx, schema, {
   title: "Claude asks",
   allowSkip: true,
   skipLabel: "Skip (let Claude decide)",
@@ -166,7 +166,7 @@ const result = await ask(ctx, schema, {
 
 ## Non-TUI / RPC Fallback
 
-When `ctx.mode !== "tui"` or `ctx.ui.custom` is unavailable, `ask()` walks visible steps and fields sequentially through Pi's native `select`, `input`, and `editor` dialogs with step title prefixes, dynamic `when`, validation / `minSelections` re-prompt loops, `allowOther`, `allowSkip`, `finishLabel`, and `confirmCancel`.
+When `ctx.mode !== "tui"` or `ctx.ui.custom` is unavailable, `askQuestions()` walks visible steps and fields sequentially through Pi's native `select`, `input`, and `editor` dialogs with step title prefixes, dynamic `when`, validation / `minSelections` re-prompt loops, `allowOther`, `allowSkip`, `finishLabel`, and `confirmCancel`.
 
 ## Installation
 

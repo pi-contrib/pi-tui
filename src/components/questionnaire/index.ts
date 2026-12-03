@@ -1,7 +1,7 @@
 export {
   type AskContext,
   type AskOptions,
-  ask,
+  askQuestions,
   type ConfirmCancelConfig,
   type WizardStep,
 } from "./ask.ts";
@@ -27,7 +27,7 @@ export {
   type MultiSelectField,
   type QuestionSchema,
   type QuestionSet,
-  q,
+  question,
   type SelectField,
   type SelectOption,
   splitRecommended,

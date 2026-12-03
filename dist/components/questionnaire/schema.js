@@ -38,7 +38,7 @@ function buildMultiSelect(config) {
     };
 }
 /** Field builders for {@link defineQuestions}. */
-export const q = {
+export const question = {
     select: buildSelect,
     multiselect: buildMultiSelect,
     text(config) {
@@ -76,7 +76,7 @@ export const q = {
     },
 };
 /**
- * Define a typed set of questions for {@link ask}. Works both for static object
+ * Define a typed set of questions for {@link askQuestions}. Works both for static object
  * literals (preserving option value literal types) and runtime-built records.
  */
 export function defineQuestions(fields) {

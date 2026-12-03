@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  ask,
+  askQuestions,
   defineQuestions,
-  q,
+  question,
   splitRecommended,
 } from "../../../dist/index.js";
 
@@ -26,24 +26,24 @@ test("splitRecommended handles prefix and suffix markers in any case", () => {
 
 test("defineQuestions preserves field order and freezes schema", () => {
   const schema = defineQuestions({
-    first: q.text({ prompt: "First?" }),
-    second: q.confirm({ prompt: "Second?" }),
+    first: question.text({ prompt: "First?" }),
+    second: question.confirm({ prompt: "Second?" }),
   });
   assert.deepEqual(schema.fieldOrder, ["first", "second"]);
   assert.ok(Object.isFrozen(schema));
   assert.ok(Object.isFrozen(schema.fields));
 });
 
-test("ask validates wizard step coverage strictly before UI checks", async () => {
+test("askQuestions validates wizard step coverage strictly before UI checks", async () => {
   const schema = defineQuestions({
-    a: q.text({ prompt: "A?" }),
-    b: q.text({ prompt: "B?" }),
+    a: question.text({ prompt: "A?" }),
+    b: question.text({ prompt: "B?" }),
   });
 
   // Missing field
   await assert.rejects(
     () =>
-      ask(noUiCtx, schema, {
+      askQuestions(noUiCtx, schema, {
         layout: "wizard",
         steps: [{ title: "Only A", fields: ["a"] }],
       }),
@@ -53,7 +53,7 @@ test("ask validates wizard step coverage strictly before UI checks", async () =>
   // Unknown field
   await assert.rejects(
     () =>
-      ask(noUiCtx, schema, {
+      askQuestions(noUiCtx, schema, {
         layout: "wizard",
         steps: [{ title: "Step 1", fields: ["a", "b", "ghost"] }],
       }),
@@ -63,7 +63,7 @@ test("ask validates wizard step coverage strictly before UI checks", async () =>
   // Duplicate field
   await assert.rejects(
     () =>
-      ask(noUiCtx, schema, {
+      askQuestions(noUiCtx, schema, {
         layout: "wizard",
         steps: [
           { title: "Step 1", fields: ["a"] },
@@ -76,7 +76,7 @@ test("ask validates wizard step coverage strictly before UI checks", async () =>
   // Empty step
   await assert.rejects(
     () =>
-      ask(noUiCtx, schema, {
+      askQuestions(noUiCtx, schema, {
         layout: "wizard",
         steps: [
           { title: "Empty", fields: [] },
@@ -89,7 +89,7 @@ test("ask validates wizard step coverage strictly before UI checks", async () =>
   // Steps passed with non-wizard layout
   await assert.rejects(
     () =>
-      ask(noUiCtx, schema, {
+      askQuestions(noUiCtx, schema, {
         layout: "form",
         steps: [{ title: "All", fields: ["a", "b"] }],
       }),
@@ -97,17 +97,17 @@ test("ask validates wizard step coverage strictly before UI checks", async () =>
   );
 });
 
-test("ask rejects invalid field configurations eagerly", async () => {
+test("askQuestions rejects invalid field configurations eagerly", async () => {
   const secretMultiline = defineQuestions({
-    token: q.text({ prompt: "Token?", secret: true, multiline: true }),
+    token: question.text({ prompt: "Token?", secret: true, multiline: true }),
   });
   await assert.rejects(
-    () => ask(noUiCtx, secretMultiline),
+    () => askQuestions(noUiCtx, secretMultiline),
     /secret text fields cannot be multiline/,
   );
 
   const badMinMax = defineQuestions({
-    tags: q.multiselect({
+    tags: question.multiselect({
       prompt: "Tags?",
       options: [{ value: "a", label: "A" }],
       minSelections: 3,
@@ -115,40 +115,43 @@ test("ask rejects invalid field configurations eagerly", async () => {
     }),
   });
   await assert.rejects(
-    () => ask(noUiCtx, badMinMax),
+    () => askQuestions(noUiCtx, badMinMax),
     /minSelections \(3\) cannot exceed maxSelections \(2\)/,
   );
 
   const unanswerableSelect = defineQuestions({
-    empty: q.select({ prompt: "Pick?", options: [] }),
+    empty: question.select({ prompt: "Pick?", options: [] }),
   });
   await assert.rejects(
-    () => ask(noUiCtx, unanswerableSelect),
+    () => askQuestions(noUiCtx, unanswerableSelect),
     /requires at least one option/,
   );
 
   // Same empty select IS allowed when allowOther: true or allowSkip: true
   const okWithOther = defineQuestions({
-    empty: q.select({ prompt: "Pick?", options: [], allowOther: true }),
+    empty: question.select({ prompt: "Pick?", options: [], allowOther: true }),
   });
-  assert.deepEqual(await ask(noUiCtx, okWithOther), {
+  assert.deepEqual(await askQuestions(noUiCtx, okWithOther), {
     status: "cancelled",
     reason: "no-ui",
   });
 });
 
-test("ask handles empty schema, no-ui, and pre-aborted signals cleanly", async () => {
+test("askQuestions handles empty schema, no-ui, and pre-aborted signals cleanly", async () => {
   const empty = defineQuestions({});
-  assert.deepEqual(await ask({ hasUI: true, mode: "tui", ui: {} }, empty), {
-    status: "completed",
-    values: {},
-    meta: {},
-  });
+  assert.deepEqual(
+    await askQuestions({ hasUI: true, mode: "tui", ui: {} }, empty),
+    {
+      status: "completed",
+      values: {},
+      meta: {},
+    },
+  );
 
   const single = defineQuestions({
-    name: q.text({ prompt: "Name?" }),
+    name: question.text({ prompt: "Name?" }),
   });
-  assert.deepEqual(await ask(noUiCtx, single), {
+  assert.deepEqual(await askQuestions(noUiCtx, single), {
     status: "cancelled",
     reason: "no-ui",
   });
@@ -156,7 +159,7 @@ test("ask handles empty schema, no-ui, and pre-aborted signals cleanly", async (
   const controller = new AbortController();
   controller.abort();
   assert.deepEqual(
-    await ask({ hasUI: true, mode: "tui", ui: {} }, single, {
+    await askQuestions({ hasUI: true, mode: "tui", ui: {} }, single, {
       signal: controller.signal,
     }),
     { status: "cancelled", reason: "aborted" },

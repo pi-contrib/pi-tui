@@ -2,7 +2,7 @@ import type { ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import type { ConfirmCancelConfig } from "./panel.ts";
 import type { FieldMeta, QuestionSchema, QuestionSet } from "./schema.ts";
 import { type ResolvedStep } from "./state.ts";
-/** The slice of Pi's extension context needed by {@link ask}. */
+/** The slice of Pi's extension context needed by {@link askQuestions}. */
 export type AskContext = {
     hasUI: boolean;
     mode: string;
